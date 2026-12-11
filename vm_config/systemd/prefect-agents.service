@@ -1,6 +1,6 @@
 [Unit]
 Description=Prefect Agents Daemon for Health Stats
-After=network.target mysql.service prefect-server.service prefect-daemon.service
+After=network.target prefect-server.service prefect-daemon.service
 
 [Service]
 Type=simple

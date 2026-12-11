@@ -4,7 +4,7 @@ After=network.target fitness-api.service
 
 [Service]
 User=briean
-WorkingDirectory=/home/briean/dev/health_stats/ops_dashboard
+WorkingDirectory=/home/briean/health_stats/ops_dashboard
 ExecStart=/usr/bin/npm run preview
 Restart=always
 RestartSec=5

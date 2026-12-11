@@ -4,6 +4,7 @@ import time
 import sys
 import csv
 import os
+import math
 
 # --- Configuration ---
 DB_CONFIG = {
@@ -14,6 +15,36 @@ DB_CONFIG = {
 }
 # Path where the geocoded data CSV will be saved by this script
 GEOCODED_CSV_OUTPUT_PATH = "/home/modulo/development/health_stats/processed_files/geocoding/geocoded_locations.csv"
+COORDINATE_TOLERANCE = 1e-4
+
+
+def build_coordinate_buckets(coordinates):
+    buckets = {}
+    for latitude, longitude in coordinates:
+        key = (
+            math.floor(latitude / COORDINATE_TOLERANCE),
+            math.floor(longitude / COORDINATE_TOLERANCE),
+        )
+        buckets.setdefault(key, []).append((latitude, longitude))
+    return buckets
+
+
+def has_nearby_coordinate(latitude, longitude, buckets):
+    latitude_bucket = math.floor(latitude / COORDINATE_TOLERANCE)
+    longitude_bucket = math.floor(longitude / COORDINATE_TOLERANCE)
+    for latitude_offset in (-1, 0, 1):
+        for longitude_offset in (-1, 0, 1):
+            candidates = buckets.get(
+                (latitude_bucket + latitude_offset, longitude_bucket + longitude_offset),
+                (),
+            )
+            if any(
+                abs(existing_latitude - latitude) < COORDINATE_TOLERANCE
+                and abs(existing_longitude - longitude) < COORDINATE_TOLERANCE
+                for existing_latitude, existing_longitude in candidates
+            ):
+                return True
+    return False
 
 def get_flag_emoji(country_code):
     """
@@ -121,6 +152,7 @@ def get_distinct_coordinates(cursor):
         # Fetch already geocoded locations to avoid duplicate queries
         cursor.execute("SELECT DISTINCT latitude, longitude FROM geocoded_locations;")
         existing_coords = set((float(row[0]), float(row[1])) for row in cursor.fetchall())
+        existing_buckets = build_coordinate_buckets(existing_coords)
 
         query = "SELECT DISTINCT latitude, longitude FROM locations;"
         cursor.execute(query)
@@ -130,13 +162,7 @@ def get_distinct_coordinates(cursor):
         for row in all_coords:
             lat_val = float(row[0])
             lon_val = float(row[1])
-            # Check for a match with small tolerance (4 decimal places ~ 11 meters) to avoid floating point mismatch
-            is_existing = False
-            for exist_lat, exist_lon in existing_coords:
-                if abs(exist_lat - lat_val) < 1e-4 and abs(exist_lon - lon_val) < 1e-4:
-                    is_existing = True
-                    break
-            if not is_existing:
+            if not has_nearby_coordinate(lat_val, lon_val, existing_buckets):
                 coordinates.append((lat_val, lon_val))
 
         print(f"Found {len(coordinates)} new distinct coordinates to process out of {len(all_coords)} total coordinates.")
