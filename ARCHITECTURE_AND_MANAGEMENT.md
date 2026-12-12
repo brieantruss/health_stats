@@ -176,6 +176,31 @@ sudo systemctl daemon-reload
 sudo systemctl restart <service-name>.service
 ```
 
+### Force-restarting Prefect
+
+This project runs Prefect as three systemd services, not as a Docker Compose stack or a separately started worker:
+
+- `prefect-server.service`: local API and UI on port `4200`.
+- `prefect-daemon.service`: ETL deployments from `scripts/orchestrate.py`.
+- `prefect-agents.service`: scheduled health-agent deployments.
+
+Restart all three from the VM:
+
+```bash
+sudo systemctl restart prefect-server.service prefect-daemon.service prefect-agents.service
+```
+
+Confirm they started and the API responds:
+
+```bash
+sudo systemctl is-active prefect-server.service prefect-daemon.service prefect-agents.service
+curl -fsS http://127.0.0.1:4200/api/health
+```
+
+Restarting only `prefect-daemon.service` is enough to apply changes to `scripts/orchestrate.py` (schedules, concurrency limits); it re-registers its deployments on startup and interrupts any run in progress.
+
+If a service does not start, inspect its journal with `sudo journalctl -u <service-name> -n 100 --no-pager`. The Prefect server stores its metadata and run history in the PostgreSQL database `prefect`, which is configured by the `vm_config/systemd/prefect-server.service.d/10-postgresql.conf` drop-in (a local socket connection to `postgresql.service`, which the server service requires). The repository-root `prefect.db` is a legacy SQLite file from before that switch and is no longer used. Restarting the Prefect services preserves the PostgreSQL data. It does not clear scheduled or pending runs, and interrupted runs may need separate attention. Do not use `pkill -f prefect`, Docker Compose commands, or `prefect server database reset` for a routine restart: those do not match this deployment, and resetting the database destroys Prefect metadata and history.
+
 ### Adding a new exercise type
 
 After the one-time rollout below, add types directly in the Workout UI. Enter a name in **Add exercise type** and submit. The API converts it to a lowercase underscore key, stores it in MySQL, and makes it immediately available in both exercise menus. This adds a selectable type, not a workout record.
