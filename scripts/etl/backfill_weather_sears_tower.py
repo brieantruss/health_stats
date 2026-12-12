@@ -14,8 +14,9 @@ DB_USER = 'modulo'
 DB_PASSWORD = 'modulo'
 DB_NAME = 'health_stats'
 
-# API Key
-key = '9R2RM7GGXUTX9FK3R6TCL5E92'
+from vc_common import get_visual_crossing_key
+
+key = get_visual_crossing_key()
 
 # Sears Tower Coordinates
 LATITUDE = 41.878876

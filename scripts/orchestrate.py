@@ -9,6 +9,7 @@ import subprocess
 import logging
 from datetime import timedelta
 from prefect import flow, task
+from prefect.client.schemas.objects import ConcurrencyLimitConfig, ConcurrencyLimitStrategy
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "agents"))
 from ingestion_investigator import ingestion_investigator_flow
@@ -333,7 +334,13 @@ if __name__ == "__main__":
         # Define deployments (consolidated down to just two clean, staggered deployments)
         deployments = [
             hourly_etl_flow.to_deployment(name="hourly-etl", interval=timedelta(hours=1)),
-            location_flow.to_deployment(name="location", interval=timedelta(minutes=30), paused=False),
+            # Cancel (not queue) overlapping runs so backlog catch-up after downtime can't stampede the weather APIs.
+            location_flow.to_deployment(
+                name="location",
+                interval=timedelta(minutes=30),
+                paused=False,
+                concurrency_limit=ConcurrencyLimitConfig(limit=1, collision_strategy=ConcurrencyLimitStrategy.CANCEL_NEW),
+            ),
         ]
         
         # Serve all deployments concurrently in a single headless daemon process

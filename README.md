@@ -29,7 +29,7 @@ I want to give special recognition to the developers, communities, and organizat
 *   **[Samsung Galaxy Watch](https://www.samsung.com/us/watches/)**: Captures the core health and activity data that powers this entire analytics platform.
 *   **[Health Sync](https://healthsync.app/)**: Makes the whole pipeline possible by automating exports of my Samsung Watch data to Google Drive.
 *   **[GPS Logger](https://gpslogger.app/)**: Provides reliable mobile GPS tracking data that feeds the location and weather enrichment workflows.
-*   **[Visual Crossing Weather API](https://www.visualcrossing.com/weather-api/)**: Powers the weather enrichment layer so activities can be analyzed with environmental context.
+*   **[Visual Crossing Weather API](https://www.visualcrossing.com/weather-api/)**: Powers the weather enrichment layer so activities can be analyzed with environmental context. The key is read from the `VISUAL_CROSSING_KEY` environment variable or a gitignored `.env` file in the repo root (`VISUAL_CROSSING_KEY=...`).
 *   **[Prefect Core](https://www.prefect.io/)**: Schedules and orchestrates both standard ETL data flows and scheduled personal health agent executions on a rock-solid foundation.
 *   **[Google Cloud Dataform](https://cloud.google.com/dataform)**: Handles automated serverless SQL pipelines, joining and parsing raw data within BigQuery with zero hosting overhead.
 *   **[Google Cloud Free Tier](https://cloud.google.com/free?hl=en)**: Made it realistic to host and operate this project in the cloud with a $0/month target.

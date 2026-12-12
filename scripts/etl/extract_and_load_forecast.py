@@ -14,8 +14,9 @@ DB_USER = 'modulo'
 DB_PASSWORD = 'modulo'
 DB_NAME = 'health_stats'
 
-# Visual Crossing Key
-VC_KEY = '9R2RM7GGXUTX9FK3R6TCL5E92'
+from vc_common import get_visual_crossing_key
+
+VC_KEY = get_visual_crossing_key()
 
 # Define the output directory for the CSV file (portable, dynamically resolved)
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))

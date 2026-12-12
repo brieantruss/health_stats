@@ -3,6 +3,7 @@ import pandas as pd
 from datetime import datetime, timedelta
 import mysql.connector
 import os
+import sys
 import logging
 
 # --- Configure Logging ---
@@ -14,8 +15,12 @@ DB_USER = 'modulo'
 DB_PASSWORD = 'modulo'
 DB_NAME = 'health_stats'
 
-# API Key
-key = '9R2RM7GGXUTX9FK3R6TCL5E92'
+from vc_common import acquire_single_run_lock, get_visual_crossing_key
+
+key = get_visual_crossing_key()
+
+# Caps requests per run so a backlog drains oldest-first over several runs instead of in one burst.
+MAX_REQUESTS_PER_RUN = int(os.environ.get('VC_MAX_REQUESTS_PER_RUN', '48'))
 
 # Define the output directory for the CSV file (portable, dynamically resolved)
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -118,11 +123,12 @@ def process_weather_data(request_mock=None):
         # Each element in the set will be the ISO 8601 string as stored.
         existing_timestamps_set = set()
         for (dt_str,) in existing_weather_data:
-            existing_timestamps_set.add(dt_str)
+            existing_timestamps_set.add(str(dt_str).replace(' ', 'T', 1))
         logging.info(f"Existing timestamps in 'weather' table: {len(existing_timestamps_set)} entries.")
         # logging.debug(f"Existing timestamps details: {existing_timestamps_set}")
 
         locations_to_query = []
+        queued_hours = set()
         for lat, lon, full_timestamp_str in all_locations_timestamps:
             try:
                 dt_obj_original = datetime.fromisoformat(full_timestamp_str.replace('Z', '+00:00'))
@@ -134,9 +140,11 @@ def process_weather_data(request_mock=None):
                 # We need to check if the *rounded* timestamp string exists in our set of existing timestamps.
                 # The 'datetime' field in the DB should now store the precise API timestamp, which
                 # for hourly data, will be on the hour.
+                if api_query_time_str in queued_hours:
+                    continue
                 if api_query_time_str not in existing_timestamps_set:
-                    # Store the original timestamp from 'locations' to query if needed,
-                    # but the API call will use the rounded time.
+                    # The weather table is keyed by hour, so one request per hour is enough.
+                    queued_hours.add(api_query_time_str)
                     locations_to_query.append((lat, lon, api_query_time_str, dt_obj_original)) # Pass original dt_obj
                     logging.info(f"Identified new timestamp to query (rounded): {api_query_time_str} (original: {full_timestamp_str}) for {lat},{lon}")
                 else:
@@ -151,6 +159,10 @@ def process_weather_data(request_mock=None):
         if not locations_to_query:
             logging.info("All relevant timestamps from 'locations' already exist in 'weather'. No new API calls needed.")
             return "No new data to process from API.", 200
+
+        if len(locations_to_query) > MAX_REQUESTS_PER_RUN:
+            logging.warning(f"Limiting this run to {MAX_REQUESTS_PER_RUN} of {len(locations_to_query)} pending hours; the rest are deferred to later runs.")
+            locations_to_query = locations_to_query[:MAX_REQUESTS_PER_RUN]
 
         # Process each unique location-time that needs a new API call
         for lat, lon, query_time_str_rounded, original_dt_obj in locations_to_query: # Unpack original_dt_obj
@@ -379,6 +391,9 @@ def process_weather_data(request_mock=None):
             logging.info("MySQL connection closed.")
 
 if __name__ == '__main__':
+    if not acquire_single_run_lock('weather'):
+        logging.warning("Another weather run is already in progress; skipping this run.")
+        sys.exit(0)
     logging.info("Starting weather data processing script...")
     status_message, status_code = process_weather_data(request_mock=None)
     logging.info(f"Script finished with status: {status_code} - {status_message}")
