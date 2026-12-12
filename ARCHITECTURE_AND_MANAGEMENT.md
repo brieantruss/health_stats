@@ -201,6 +201,10 @@ Restarting only `prefect-daemon.service` is enough to apply changes to `scripts/
 
 If a service does not start, inspect its journal with `sudo journalctl -u <service-name> -n 100 --no-pager`. The Prefect server stores its metadata and run history in the PostgreSQL database `prefect`, which is configured by the `vm_config/systemd/prefect-server.service.d/10-postgresql.conf` drop-in (a local socket connection to `postgresql.service`, which the server service requires). The repository-root `prefect.db` is a legacy SQLite file from before that switch and is no longer used. Restarting the Prefect services preserves the PostgreSQL data. It does not clear scheduled or pending runs, and interrupted runs may need separate attention. Do not use `pkill -f prefect`, Docker Compose commands, or `prefect server database reset` for a routine restart: those do not match this deployment, and resetting the database destroys Prefect metadata and history.
 
+### Data freshness alert
+
+`scripts/monitoring/report_data_freshness.py` runs from system cron every 10 minutes (independent of Prefect) and publishes the age in hours of the newest `locations` and `weather` rows as the Cloud Monitoring metric `custom.googleapis.com/health_stats/data_age_hours`. The "Location Logging Offline" email alert is defined in `vm_config/monitoring/location-logging-offline-policy.yaml` (fires above 3 hours, or if the reporter goes silent for 30 minutes). The VM's service account can write metrics but not manage alert policies, so create the policy from Cloud Shell using the command at the top of that file. Reporter logs are in `data_freshness.log`.
+
 ### Adding a new exercise type
 
 After the one-time rollout below, add types directly in the Workout UI. Enter a name in **Add exercise type** and submit. The API converts it to a lowercase underscore key, stores it in MySQL, and makes it immediately available in both exercise menus. This adds a selectable type, not a workout record.
